@@ -15,6 +15,8 @@ This repository is the nineteen days between those two facts, in the order they 
 ## Provenance
 
 > Reconstructed in 2026 from a filesystem archive. This work was never under version control at the time. **Commit dates are the real modification times of the original notebooks**, recovered with `stat`, accurate to the second. The nineteen-day sequence below is genuine — nothing was reordered to make a better story. Commits dated 2026 are this README.
+>
+> One limit worth stating: a modification time is not an authorship time. It records when a file was last written, which for a copied or re-saved file is later than when the work was done. This drive holds duplicated trees, so some files were certainly moved between them. These dates are therefore a faithful transcription of the filesystem's timeline and a **floor** on when the work happened — not independent proof of authorship on that date.
 
 ## The sequence
 
