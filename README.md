@@ -1,8 +1,10 @@
-# I spent six months building an FX machine-learning system. Then I added transaction costs.
+# I spent nine months building an FX machine-learning system. Then I added transaction costs.
 
-Between May 2024 and January 2025 I built a live algorithmic trading system: a feature library, thousands of engineered features, calibrated stacking classifiers, six trained models, and an always-on MetaTrader 5 bot that placed real orders on six instruments.
+Between May 2024 and January 2025 I built an algorithmic trading system: a feature library, thousands of engineered features, calibrated stacking classifiers, six trained models, and an always-on MetaTrader 5 bot that placed orders on six instruments.
 
-On 25 January 2025 it reported an annualised Sharpe ratio of **9.73**.
+**It ran on a demo account** (`Alpari-MT5-Demo`). No live capital was ever at risk through this code and there is no live P&L to report. The bot itself is at [`mt5-trading-bot`](https://github.com/homayoun-asghari/mt5-trading-bot).
+
+On 25 January 2025 it reported an annualised Sharpe ratio of **9.73** — the best of three figures the notebook prints (6.51 unfiltered, 7.20 after the Bollinger filter, 9.73 after the Kelly filter). All three are wrong, for the reasons below.
 
 On 26 January I wrote a backtest that charged spread, slippage and commission. It returned **−11.75%**.
 
@@ -18,18 +20,18 @@ This repository is the nineteen days between those two facts, in the order they 
 
 | Date | File | Result |
 |---|---|---|
-| 2025-01-25 | `train_EURUSD`, `final_test` | Sharpe **9.73**, annualised return 0.90 |
+| 2025-01-25 | `train_EURUSD`, `final_test` | Sharpe 6.51 / 7.20 / **9.73**, annualised return 0.90 |
 | 2025-01-26 | `MT5_mimic` | **−11.75%** with costs |
 | 2025-01-27 | `ML_filter` | 69.35% vs a 65% base rate |
 | 2025-01-28 | `NB_08_MACD_RSI` | Optimised RSI: multiple **0.935** |
-| 2025-01-28 | `mac_and_cheese` | 140 trades in 87,294 bars |
+| 2025-01-28 | `mac_and_cheese` | 140 bars in position out of 87,294 |
 | 2025-02-02 | `pure_mean_reversion` | 25 years: **worse than doing nothing** |
 | 2025-02-11 | `MMM_1` | First genuine holdout: 61.23% |
 | 2025-02-12 | `MMM_4` | ML removed. Sharpe **1.73** |
 
 ## Why the original number was fake
 
-Seven errors. Each is visible in `01-the-claim/final_test.ipynb`, and I am quoting my own code.
+Seven errors. Each is visible in `01-the-claim/final_test.ipynb` — my own code. (The bar and trade counts below, 93,341 and 20,011, come from `train_EURUSD.ipynb` in the same directory.)
 
 **1 — Random splits on time series.**
 
@@ -105,6 +107,18 @@ Win rate 40.20%. The only plausible Sharpe in three years of work, from the vers
 04-twenty-five-years/           the long-horizon check
 05-what-survived/               H4, no ML
 ```
+
+
+## Attribution
+
+Three files in `03-optimised-and-still-losing/` are not mine. `RSIBacktester.py`, `MACDBacktester.py` and
+`NB_08_MACD_RSI.ipynb` are course files from **Alexander Hagmann's *Algorithmic Trading A-Z* on Udemy**, changed by
+about four lines to point at my own data. I kept them because they carry an explicit transaction-cost parameter and a
+`scipy.optimize.brute` optimiser, which is exactly what was needed to ask "can any parameter set win once costs are
+on?" — but the classes, their API and their docstrings are Hagmann's. They are also published, credited, in
+[`algotrading-course-notebooks`](https://github.com/homayoun-asghari/algotrading-course-notebooks).
+
+Everything in `01-the-claim/`, `02-the-cost-test/`, `04-twenty-five-years/` and `05-what-survived/` is my own.
 
 ---
 
