@@ -1,0 +1,111 @@
+# I spent six months building an FX machine-learning system. Then I added transaction costs.
+
+Between May 2024 and January 2025 I built a live algorithmic trading system: a feature library, thousands of engineered features, calibrated stacking classifiers, six trained models, and an always-on MetaTrader 5 bot that placed real orders on six instruments.
+
+On 25 January 2025 it reported an annualised Sharpe ratio of **9.73**.
+
+On 26 January I wrote a backtest that charged spread, slippage and commission. It returned **−11.75%**.
+
+This repository is the nineteen days between those two facts, in the order they happened.
+
+---
+
+## Provenance
+
+> Reconstructed in 2026 from a filesystem archive. This work was never under version control at the time. **Commit dates are the real modification times of the original notebooks**, recovered with `stat`, accurate to the second. The nineteen-day sequence below is genuine — nothing was reordered to make a better story. Commits dated 2026 are this README.
+
+## The sequence
+
+| Date | File | Result |
+|---|---|---|
+| 2025-01-25 | `train_EURUSD`, `final_test` | Sharpe **9.73**, annualised return 0.90 |
+| 2025-01-26 | `MT5_mimic` | **−11.75%** with costs |
+| 2025-01-27 | `ML_filter` | 69.35% vs a 65% base rate |
+| 2025-01-28 | `NB_08_MACD_RSI` | Optimised RSI: multiple **0.935** |
+| 2025-01-28 | `mac_and_cheese` | 140 trades in 87,294 bars |
+| 2025-02-02 | `pure_mean_reversion` | 25 years: **worse than doing nothing** |
+| 2025-02-11 | `MMM_1` | First genuine holdout: 61.23% |
+| 2025-02-12 | `MMM_4` | ML removed. Sharpe **1.73** |
+
+## Why the original number was fake
+
+Seven errors. Each is visible in `01-the-claim/final_test.ipynb`, and I am quoting my own code.
+
+**1 — Random splits on time series.**
+
+```python
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+```
+
+On 15-minute bars with overlapping rolling-window features, bar *t* lands in train and bar *t+1* in test with nearly identical feature values. This does not measure forecasting. It measures whether a nearest neighbour exists in the training set — and one always does.
+
+**2 — The regime model is fit on the entire dataset before splitting.**
+
+```python
+hmm_model = GaussianHMM(n_components=5, covariance_type="full", n_iter=100, random_state=42)
+hmm_model.fit(feature_matrix_scaled)      # all 93,341 bars
+```
+
+The HMM's regime label and its five state probabilities are **six of the twelve features**. Half the feature vector was computed with knowledge of the future. A chronological split would not have fixed this.
+
+**3 — The scaler is also fit before the split.** Same class of leak, smaller magnitude.
+
+**4 — No transaction costs, on a strategy that trades 20,011 times.** The per-bar edge was on the order of 4e-7 in log return. EURUSD spread is 0.6–1.5 pips, i.e. 6e-5 to 1.4e-4. **The costs are two to three orders of magnitude larger than the edge.** There was never a version of this that survived contact with a broker.
+
+**5 — The Sharpe ratio is arithmetically inflated.**
+
+```python
+annualized_factor = 24960   # number of 15-minute bars in a year
+mean_return = np.mean(df_filtered['strategy']) * annualized_factor
+std_return  = np.std(df_filtered['strategy']) * np.sqrt(annualized_factor)
+```
+
+`df_filtered` has already been reduced to only the bars that trade. Annualising by the *full* year's bar count over a subset inflates the mean without a matching adjustment. The number is not a Sharpe ratio under any reading.
+
+**6 — Drawdown is measured on the wrong series.** `cumsum` of log returns over the filtered subsequence, so the timeline has holes in it and the "−0.04" describes something that never happened to an account.
+
+**7 — The retraining gate selects for overfitting.** The live bot retrained monthly and accepted the new model only if it beat the stored metrics. Both sides of that comparison are in-sample. It looks like risk control. It is a ratchet.
+
+## The error that actually matters
+
+In **October 2024** I was splitting chronologically:
+
+```python
+train_size = int(0.8 * len(df))
+X_train, X_test = X[:train_size], X[train_size:]
+```
+
+By **December** the production models had reverted to `train_test_split`. I knew, and then I un-knew it, while shipping. That is the finding — not that I lacked the knowledge, but that delivery pressure quietly reversed it and nothing in my process caught it.
+
+## What survived
+
+`05-what-survived/MMM_4.ipynb`: daily-MACD bias selecting between momentum and 2.5σ mean reversion on H4 bars. No machine learning.
+
+```
+Annualized Strategy Return: 0.50
+Annualized Sharpe Ratio:    1.73
+Maximum Drawdown:          -0.22
+```
+
+Win rate 40.20%. The only plausible Sharpe in three years of work, from the version with no model in it.
+
+## What is still wrong with this repository
+
+- **`MMM_1` and `ML_filter` still use random splits.** I moved to H4 and simplified, but I did not go back and fix the validation method everywhere. The 61.23% holdout in `MMM_1` is genuine; the accuracy figures around it are not.
+- **`MMM_4`'s Sharpe 1.73 is still gross of costs.** It is plausible, not proven. Given everything above, treat it as untested.
+- The `MMM_1` holdout is **n=423**, and the rule it filters was designed while looking at the whole series.
+- These are notebooks, not software. No tests, no packaging.
+
+## Layout
+
+```
+01-the-claim/                   the pipeline and the number it produced
+02-the-cost-test/               the simulator that broke it
+03-optimised-and-still-losing/  can any parameter set win with costs on?
+04-twenty-five-years/           the long-horizon check
+05-what-survived/               H4, no ML
+```
+
+---
+
+Every number in this README was read directly out of the notebook outputs in this repository. Nothing is estimated.
