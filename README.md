@@ -31,7 +31,7 @@ This repository is the nineteen days between those two facts, in the order they 
 
 ## Why the original number was fake
 
-Seven errors. Each is visible in `01-the-claim/final_test.ipynb` — my own code. (The bar and trade counts below, 93,341 and 20,011, come from `train_EURUSD.ipynb` in the same directory.)
+Seven errors in the original pipeline, and an eighth I made writing this up. Each of the seven is visible in `01-the-claim/final_test.ipynb` — my own code. (The bar and trade counts below, 93,341 and 20,011, come from `train_EURUSD.ipynb` in the same directory.)
 
 **1 — Random splits on time series.**
 
@@ -79,9 +79,9 @@ X_train, X_test = X[:train_size], X[train_size:]
 
 By **December** the production models had reverted to `train_test_split`. I knew, and then I un-knew it, while shipping. That is the finding — not that I lacked the knowledge, but that delivery pressure quietly reversed it and nothing in my process caught it.
 
-## What survived
+## What survived — and error number eight, which I made while writing this
 
-`05-what-survived/MMM_4.ipynb`: daily-MACD bias selecting between momentum and 2.5σ mean reversion on H4 bars. No machine learning.
+`05-what-survived/MMM_4.ipynb`: daily-MACD bias selecting between momentum and 2.5σ mean reversion on H4 bars. No machine learning. It prints:
 
 ```
 Annualized Strategy Return: 0.50
@@ -89,7 +89,27 @@ Annualized Sharpe Ratio:    1.73
 Maximum Drawdown:          -0.22
 ```
 
-Win rate 40.20%. The only plausible Sharpe in three years of work, from the version with no model in it.
+**Those numbers are wrong too, by the same error I spend this README criticising.** `MMM_4` computes its metrics on `df_filtered`, which holds **one row per trade** — and then annualises with `annualized_factor = 1521`, the number of H4 *bars* in a year:
+
+```python
+df_filtered = df[(df['entry_price'] != df['entry_price'].shift(1))].copy()   # one row per trade
+annualized_factor = 1521                                                     # bars per year
+mean_return = np.mean(df_filtered['profit']) * annualized_factor
+std_return  = np.std(df_filtered['profit']) * np.sqrt(annualized_factor)
+```
+
+The printed win rate, `40.20021074815595`, is exactly `763/1898` — so the strategy makes **1,898 trades over 25 years, about 76 a year, not 1,521.** The mean is inflated about 20×, the standard deviation by √20, and the Sharpe by √20 ≈ 4.5×.
+
+| | Printed | Restated on trade frequency |
+|---|---|---|
+| Annualised return | 0.50 | **0.025** |
+| Sharpe ratio | 1.73 | **0.39** |
+
+So the honest ending is worse than the one I first wrote. I originally called 1.73 "the only plausible Sharpe in three years of work." It is about **0.39**, still gross of transaction costs, and on a rule that was designed while looking at the whole series. Nothing in this archive produced a defensible edge.
+
+The full restatement, including `MMM_1`, is in [`mmm-strategy`](https://github.com/homayoun-asghari/mmm-strategy#what-is-wrong-with-it). `MMM_2` and `MMM_3` are unaffected — they compute a per-bar series, where 1,521 is the right factor.
+
+*Found in August 2026, after this repository was already published. It is the eighth instance of the same mistake, and I made it while documenting the first seven.*
 
 ## What is still wrong with this repository
 
